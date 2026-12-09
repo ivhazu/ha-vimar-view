@@ -183,3 +183,25 @@ def test_vimar_hourly_uses_real_hours_then_daily_spread():
     assert day(11) == [100.0] * 24          # oraria incompleta → giornaliero
     assert day(12) == [50.0] * 24           # oraria completa → valori veri
     assert all(wh.get(start + timedelta(days=3, hours=h)) is None for h in range(14))  # oggi escluso
+
+
+def test_completed_days_prefer_complete_hourly_over_partial_daily():
+    # Subito dopo mezzanotte la giornaliera ha ieri (12/11) incompleto: 900 Wh invece di 1200.
+    hourly = t.parse_telemetry(_raw(14, [100.0] * 15 + [50.0] * 24))  # ieri 1.2 kWh dall'oraria
+    daily = t.daily_values(_daily_raw(12, [900.0, 2000.0, 3000.0, 4000.0]))
+    assert t.period_kwh(hourly, daily, t.PERIOD_WEEK, NOW) == 11.7  # 4+3+2+1.2+1.5
+
+
+def test_period_sensor_is_total_with_last_reset():
+    from types import SimpleNamespace
+    from homeassistant.components.sensor import SensorStateClass
+    from custom_components.vimar_cloud import sensor
+
+    client = SimpleNamespace()
+    week = sensor.VimarTelemetryEnergySensor(client, 90000, "Consumo settimana", None, "u1", period=t.PERIOD_WEEK)
+    today = sensor.VimarTelemetryEnergySensor(client, 90000, "Consumo oggi", None, "u2")
+    assert week.state_class == SensorStateClass.TOTAL
+    assert week.last_reset is not None and week.last_reset.weekday() == 0
+    assert week.last_reset.hour == 0 and week.last_reset.minute == 0
+    assert today.state_class == SensorStateClass.TOTAL_INCREASING
+    assert today.last_reset is None

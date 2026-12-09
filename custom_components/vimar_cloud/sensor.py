@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+from datetime import datetime
 import logging
 import time
 
@@ -115,6 +116,29 @@ async def async_setup_entry(
 
 # ─── Sensor entities ─────────────────────────────────────────────────────────
 
+def consumption_power_w(entity: SensorEntity, power_w: float) -> float | None:
+    """Potenza da integrare nei kWh di consumo, o None se il valore non è usabile.
+
+    Una potenza negativa non è un errore: sul contatore generale vuol dire che
+    l'impianto sta immettendo in rete (fotovoltaico). Per il consumo vale 0 W,
+    così l'integrazione non si interrompe (issue #23). Lo si segnala una volta
+    sola per entità, con il nome, invece che a ogni campione.
+    """
+    if not math.isfinite(power_w):
+        _LOGGER.warning("Vimar: %s: ignoring invalid power value %r", entity.entity_id, power_w)
+        return None
+    if power_w < 0:
+        if not getattr(entity, "_negative_power_logged", False):
+            entity._negative_power_logged = True
+            _LOGGER.info(
+                "Vimar: %s: negative power (%s W) counted as 0 W for consumption; "
+                "on the main meter it usually means energy fed into the grid",
+                entity.entity_id, power_w,
+            )
+        return 0.0
+    return power_w
+
+
 class VimarPowerSensor(SensorEntity):
     """Instantaneous power sensor (W)."""
 
@@ -169,11 +193,9 @@ class VimarEnergySensor(RestoreEntity, SensorEntity):
 
     def __init__(
         self, client: VimarCloudClient, idsf: int, name: str, device_info, unique_id: str,
-        period: str | None = None,
     ) -> None:
         self._client = client
         self._idsf = idsf
-        self._period = period
         self._attr_name = name
         self._attr_unique_id = unique_id
         self._attr_device_info = device_info
@@ -218,8 +240,8 @@ class VimarEnergySensor(RestoreEntity, SensorEntity):
 
         # Vimar exposes instantaneous power only. We integrate locally, but never
         # invent consumption across long cloud/WebSocket gaps.
-        if not math.isfinite(power_w) or power_w < 0:
-            _LOGGER.warning("Vimar: ignoring invalid power value %r", power_w_raw)
+        power_w = consumption_power_w(self, power_w)
+        if power_w is None:
             return
 
         now = time.monotonic()
@@ -402,8 +424,8 @@ class VimarAutomationEnergySensor(RestoreEntity, SensorEntity):
             power_w = float(value)
         except (ValueError, TypeError):
             return
-        if not math.isfinite(power_w) or power_w < 0:
-            _LOGGER.warning("Vimar: ignoring invalid power value %r", value)
+        power_w = consumption_power_w(self, power_w)
+        if power_w is None:
             return
 
         now = time.monotonic()
@@ -504,6 +526,19 @@ class VimarTelemetryEnergySensor(SensorEntity):
         self._attr_name = name
         self._attr_unique_id = unique_id
         self._attr_device_info = device_info
+        if period is not None:
+            # Totale del periodo che si azzera a inizio settimana/mese/anno: con
+            # TOTAL + last_reset un piccolo assestamento dei dati Vimar non viene
+            # scambiato per un azzeramento del contatore (issue #23).
+            self._attr_state_class = SensorStateClass.TOTAL
+
+    @property
+    def last_reset(self) -> datetime | None:
+        if self._period is None:
+            return None
+        from .telemetry import period_start
+
+        return dt_util.start_of_local_day(period_start(dt_util.now().date(), self._period))
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(self._client.telemetry.add_listener(self.async_write_ha_state))

@@ -181,9 +181,9 @@ def period_kwh(
     """kWh dall'inizio del periodo: giorni conclusi dalla serie giornaliera + oggi dalla oraria.
 
     Così non si conta due volte il giorno in corso, che la serie giornaliera
-    potrebbe già contenere in forma parziale. Un giorno concluso assente dalla
-    serie giornaliera (aggiornamento in ritardo dopo mezzanotte) viene preso
-    dalla serie oraria; se manca anche lì il valore è sconosciuto.
+    potrebbe già contenere in forma parziale. I giorni conclusi coperti dalla
+    serie oraria si prendono da lì, gli altri dalla serie giornaliera; se un
+    giorno manca in entrambe il valore è sconosciuto.
     """
     if hourly is None:
         return None
@@ -194,9 +194,12 @@ def period_kwh(
     total_wh = 0.0
     day = period_start(today, period)
     while day < today:
-        wh = daily.get(day)
+        # Per i giorni coperti per intero dalla serie oraria (ultimi 7) si usano
+        # i valori orari: subito dopo mezzanotte la serie giornaliera può avere
+        # ieri ancora incompleto, e il totale scenderebbe (issue #23).
+        wh = hourly_day_wh(hourly, day)
         if wh is None:
-            wh = hourly_day_wh(hourly, day)
+            wh = daily.get(day)
         if wh is None:
             return None
         total_wh += wh

@@ -70,3 +70,9 @@ def test_nothing_to_remove(monkeypatch):
     monkeypatch.setattr(integ.dr, "async_get", lambda hass: dev_reg)
     integ._remove_duplicate_gateway_device(None, SimpleNamespace(entry_id="e1", title="Zona"))
     dev_reg.async_remove_device.assert_not_called()
+
+
+def test_device_info_kwargs_dict_and_dataclass():
+    assert integ._device_info_kwargs({"name": "G"}) == {"name": "G"}
+    obj = SimpleNamespace(as_dict=lambda: {"name": "G"})
+    assert integ._device_info_kwargs(obj) == {"name": "G"}

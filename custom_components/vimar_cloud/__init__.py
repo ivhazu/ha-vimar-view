@@ -83,7 +83,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Register gateway device first so via_device works for all children
         gateway_device = dev_reg.async_get_or_create(
             config_entry_id=entry.entry_id,
-            **gateway_device_info(entry, client),
+            **_device_info_kwargs(gateway_device_info(entry, client)),
         )
         client.gateway_device_id = gateway_device.id
 
@@ -235,3 +235,13 @@ async def async_remove_config_entry_device(
         if suffix.isascii() and suffix.isdecimal():
             return int(suffix) not in client.devices
     return False
+
+
+def _device_info_kwargs(info) -> dict:
+    """DeviceInfo → keyword arguments for async_get_or_create.
+
+    From HA 2026.12 DeviceInfo is a dataclass and unpacking it is deprecated
+    (stops working in 2027.12): use as_dict() when available (issue #24).
+    """
+    as_dict = getattr(info, "as_dict", None)
+    return as_dict() if callable(as_dict) else dict(info)
