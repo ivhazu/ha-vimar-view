@@ -21,6 +21,7 @@ from .const import (
     SFE_CMD_GLOBAL_THRESHOLD,
     SFE_CMD_HEAT_ABSENCE_SETPOINT,
     SFE_CMD_HEAT_PROGRAM_SETPOINTS,
+    SFE_CMD_COOL_PROTECTION_SETPOINT,
     SFE_CMD_HEAT_PROTECTION_SETPOINT,
     SFE_CMD_HEAT_REDUCTION_SETPOINT,
     SFE_CMD_TIMED_MANUAL,
@@ -30,6 +31,7 @@ from .const import (
     SFE_STATE_GLOBAL_THRESHOLD,
     SFE_STATE_HEAT_ABSENCE_SETPOINT,
     SFE_STATE_HEAT_PROGRAM_SETPOINTS,
+    SFE_STATE_COOL_PROTECTION_SETPOINT,
     SFE_STATE_HEAT_PROTECTION_SETPOINT,
     SFE_STATE_HEAT_REDUCTION_SETPOINT,
     SFE_STATE_TIMED_MANUAL,
@@ -95,6 +97,17 @@ CLIMATE_SETPOINTS: list[ClimateSetpointConfig] = [
 ]
 
 
+# Only on the thermostats that expose it (not every gateway does).
+COOL_PROTECTION_SETPOINT = ClimateSetpointConfig(
+    name="Raffreddamento — Protezione",
+    state_sfe=SFE_STATE_COOL_PROTECTION_SETPOINT,
+    cmd_sfe=SFE_CMD_COOL_PROTECTION_SETPOINT,
+    min_temp=3.0,
+    max_temp=40.0,
+    unique_suffix="cool_protection",
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -132,6 +145,10 @@ async def async_setup_entry(
                     for index in range(3):
                         entities.append(VimarProgramSetpointNumber(
                             client, idsf, season, index, state_sfe, cmd_sfe, dev_info, entry.entry_id))
+            # Summer protection ("Protezione" among the summer temperatures of the View app)
+            if SFE_STATE_COOL_PROTECTION_SETPOINT in sfetypes:
+                entities.append(VimarClimateSetpointNumber(
+                    client, idsf, COOL_PROTECTION_SETPOINT, dev_info, entry.entry_id))
             if SFE_STATE_TIMED_MANUAL in sfetypes:
                 entities.append(VimarTimedManualNumber(client, idsf, dev_info, entry.entry_id))
 

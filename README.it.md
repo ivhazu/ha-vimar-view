@@ -169,6 +169,7 @@ I nomi delle entità seguono i nomi che hai dato ai dispositivi nell'app Vimar, 
 | `number.<nome>_riscaldamento_riduzione` | Setpoint di riduzione in riscaldamento (5–25 °C) |
 | `number.<nome>_riscaldamento_assenza` | Setpoint di assenza in riscaldamento (5–20 °C) |
 | `number.<nome>_riscaldamento_protezione_antigelo` | Soglia di protezione antigelo (3–10 °C) |
+| `number.<nome>_raffreddamento_protezione` | Soglia di protezione estiva ("Protezione" tra le temperature estive dell'app View), solo sui termostati che la espongono |
 | `number.<nome>_raffreddamento_riduzione` | Setpoint di riduzione in raffreddamento (20–35 °C) |
 | `number.<nome>_raffreddamento_assenza` | Setpoint di assenza in raffreddamento (25–35 °C) |
 | `number.<nome>_riscaldamento_t1` … `_t3` | Le tre temperature del programma settimanale di riscaldamento (T1, T2, T3) |
@@ -176,6 +177,7 @@ I nomi delle entità seguono i nomi che hai dato ai dispositivi nell'app Vimar, 
 | `number.<nome>_durata_manuale_temporaneo` | Quanto dura il preset *Manuale* prima che riprenda il programma (minuti) |
 | `select.<nome>_modo_all_accensione` | Il modo che prende il termostato quando lo si accende dai suoi tasti o da HomeKit: *Programma*, *Permanente* o *Riduzione* (nell'app View: Automatico, Manuale, Riduzione) |
 | `select.<nome>_modo_allo_spegnimento` | Il modo che prende quando lo si spegne così: *Spento*, *Protezione* o *Assenza* |
+| `switch.<nome>_anticipazione` | Anticipazione (start/stop optimization): in Programma il termostato impara quanto ci mette la stanza e parte prima, per avere la temperatura all'orario programmato. Vimar la sconsiglia con impianti a pavimento |
 
 Ogni termostato ha un DUID proprio e si aggiunge come voce separata; è un dispositivo a sé, senza gateway. Routine ed eventi del gateway appartengono alla voce del gateway e non vengono ripetuti su ogni termostato.
 

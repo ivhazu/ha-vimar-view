@@ -169,6 +169,7 @@ Entity names follow the names you gave to devices in the Vimar app, and entity I
 | `number.<name>_riscaldamento_riduzione` | Heating reduction setpoint (5–25 °C) |
 | `number.<name>_riscaldamento_assenza` | Heating absence setpoint (5–20 °C) |
 | `number.<name>_riscaldamento_protezione_antigelo` | Frost protection threshold (3–10 °C) |
+| `number.<name>_raffreddamento_protezione` | Summer protection threshold ("Protezione" among the View app's summer temperatures), only on thermostats that expose it |
 | `number.<name>_raffreddamento_riduzione` | Cooling reduction setpoint (20–35 °C) |
 | `number.<name>_raffreddamento_assenza` | Cooling absence setpoint (25–35 °C) |
 | `number.<name>_riscaldamento_t1` … `_t3` | The three temperatures of the weekly heating program (T1, T2, T3) |
@@ -176,6 +177,7 @@ Entity names follow the names you gave to devices in the Vimar app, and entity I
 | `number.<name>_durata_manuale_temporaneo` | How long the *Manuale* preset lasts before the program takes over again (minutes) |
 | `select.<name>_modo_all_accensione` | Mode taken when the thermostat is switched on from its keys or from HomeKit: *Programma*, *Permanente* or *Riduzione* (View app: Automatico, Manuale, Riduzione) |
 | `select.<name>_modo_allo_spegnimento` | Mode taken when it is switched off that way: *Spento*, *Protezione* or *Assenza* |
+| `switch.<name>_anticipazione` | Start/stop optimization ("Anticipazione"): in Programma the thermostat learns how long the room takes and starts early, so the temperature is reached at the programmed time. Vimar advises against it with floor heating |
 
 Each thermostat has its own DUID and is added as a separate entry; it is a device of its own, without a gateway. Routines and gateway events belong to the gateway entry and are not repeated on each thermostat.
 
