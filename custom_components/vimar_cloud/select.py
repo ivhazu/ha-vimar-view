@@ -10,7 +10,17 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import VimarCloudClient
-from .const import DOMAIN, LOAD_STATE_AUTO, LOAD_STATE_FORCED_OFF, LOAD_STATE_FORCED_ON, SFE_STATE_LOAD
+from .const import (
+    DOMAIN,
+    LOAD_STATE_AUTO,
+    LOAD_STATE_FORCED_OFF,
+    LOAD_STATE_FORCED_ON,
+    SFE_CMD_OFF_BEHAVIOUR,
+    SFE_CMD_ON_BEHAVIOUR,
+    SFE_STATE_LOAD,
+    SFE_STATE_OFF_BEHAVIOUR,
+    SFE_STATE_ON_BEHAVIOUR,
+)
 from .device_info import device_info_for_idsf
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,7 +40,64 @@ async def async_setup_entry(
     for idsf, device in client.devices.items():
         if device.get("device_type") == "load_control":
             entities.append(VimarLoadSelect(client, idsf, entry))
+        elif device.get("device_type") == "thermostat":
+            sfetypes = device.get("sfetypes") or []
+            for cfg in BEHAVIOURS:
+                if cfg[1] in sfetypes:
+                    entities.append(VimarBehaviourSelect(client, idsf, entry, *cfg))
     async_add_entities(entities)
+
+
+# Mode a thermostat takes when it is switched on / off from outside the Vimar app (its keys,
+# HomeKit...): Vimar value → option, named as the climate presets. Values tried on the gateway:
+# it rejects the others (error 23).
+ON_BEHAVIOUR_OPTIONS = {"Auto": "Programma", "Manual": "Permanente"}
+OFF_BEHAVIOUR_OPTIONS = {"Off": "Spento", "Protection": "Protezione", "Absence": "Assenza"}
+BEHAVIOURS = [
+    ("Modo all'accensione", SFE_STATE_ON_BEHAVIOUR, SFE_CMD_ON_BEHAVIOUR, ON_BEHAVIOUR_OPTIONS,
+     "on_behaviour", "mdi:power-on"),
+    ("Modo allo spegnimento", SFE_STATE_OFF_BEHAVIOUR, SFE_CMD_OFF_BEHAVIOUR, OFF_BEHAVIOUR_OPTIONS,
+     "off_behaviour", "mdi:power-off"),
+]
+
+
+class VimarBehaviourSelect(SelectEntity):
+    """What the thermostat does when it is switched on or off."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, client, idsf, entry, name, state_sfe, cmd_sfe, options, suffix, icon) -> None:
+        self._client = client
+        self._idsf = idsf
+        self._state_sfe = state_sfe
+        self._cmd_sfe = cmd_sfe
+        self._options = options
+        self._attr_name = name
+        self._attr_icon = icon
+        self._attr_options = list(options.values())
+        self._attr_unique_id = f"{entry.entry_id}_{idsf}_{suffix}"
+        self._attr_device_info = device_info_for_idsf(client, idsf, entry)
+
+    async def async_added_to_hass(self) -> None:
+        self._client.register_state_callback(self._on_update)
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._client.unregister_state_callback(self._on_update)
+
+    @callback
+    def _on_update(self, updated):
+        if self._idsf in updated:
+            self.async_write_ha_state()
+
+    @property
+    def current_option(self) -> str | None:
+        return self._options.get(self._client.get_state(self._idsf, self._state_sfe))
+
+    async def async_select_option(self, option: str) -> None:
+        value = next((v for v, name in self._options.items() if name == option), None)
+        if value is None:
+            raise ServiceValidationError(f"'{option}' is not one of {self._attr_options}")
+        await self._client.set_climate_value(self._idsf, self._cmd_sfe, value)
 
 
 class VimarLoadSelect(SelectEntity):

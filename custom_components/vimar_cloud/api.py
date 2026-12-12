@@ -895,6 +895,10 @@ class VimarCloudClient:
     async def set_climate_setpoint(self, idsf: int, cmd_sfetype: str, value: float) -> None:
         await self._send_command([{"idsf": idsf, "sfetype": cmd_sfetype, "value": str(value)}])
 
+    async def set_climate_value(self, idsf: int, cmd_sfetype: str, value: str) -> None:
+        """Send a thermostat element as the gateway writes it (program, behaviour, duration)."""
+        await self._send_command([{"idsf": idsf, "sfetype": cmd_sfetype, "value": value}])
+
     # ─── Connection lifecycle ─────────────────────────────────────────────────
 
     async def _attach_watchdog(self, ws, timeout: float=30.0) -> None:

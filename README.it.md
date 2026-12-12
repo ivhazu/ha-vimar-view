@@ -79,7 +79,7 @@
 | Attuatore di carico (modalità presa / automazione) | **14593** | `switch` · `sensor` | On/off, potenza, energia |
 | Energy meter | **02963** | `sensor` · `number` · `button` | Potenza ed energia totali, soglie, ripristino di tutti i carichi; scambio con la rete e produzione fotovoltaica se installato così |
 | Tapparella connessa | **30804** | `cover` | Apri, chiudi, stop, posizione (anche durante il movimento) |
-| Termostato Wi-Fi | **02912** | `climate` · `number` · `sensor` | On/off, riscaldamento/raffreddamento, temperatura, tutti i modi come preset, setpoint avanzati |
+| Termostato Wi-Fi | **02912** | `climate` · `number` · `select` · `sensor` | On/off, riscaldamento/raffreddamento, temperatura, tutti i modi come preset, setpoint avanzati, programma settimanale (T1/T2/T3) |
 | Scenari | — | `button` | Attivazione dello scenario (ancora in fase di test) |
 
 > [!NOTE]
@@ -170,9 +170,16 @@ I nomi delle entità seguono i nomi che hai dato ai dispositivi nell'app Vimar, 
 | `number.<nome>_riscaldamento_assenza` | Setpoint di assenza in riscaldamento (5–20 °C) |
 | `number.<nome>_riscaldamento_protezione_antigelo` | Soglia di protezione antigelo (3–10 °C) |
 | `number.<nome>_raffreddamento_riduzione` | Setpoint di riduzione in raffreddamento (20–35 °C) |
+| `number.<nome>_raffreddamento_assenza` | Setpoint di assenza in raffreddamento (25–35 °C) |
+| `number.<nome>_riscaldamento_t1` … `_t3` | Le tre temperature del programma settimanale di riscaldamento (T1, T2, T3) |
+| `number.<nome>_raffreddamento_t1` … `_t3` | Le stesse per il raffreddamento (disattivate di base) |
+| `number.<nome>_durata_manuale_temporaneo` | Quanto dura il preset *Manuale* prima che riprenda il programma (minuti) |
+| `select.<nome>_modo_all_accensione` | Il modo che prende il termostato quando lo si accende dai suoi tasti o da HomeKit: *Programma* o *Permanente* |
+| `select.<nome>_modo_allo_spegnimento` | Il modo che prende quando lo si spegne così: *Spento*, *Protezione* o *Assenza* |
 
 Ogni termostato ha un DUID proprio e si aggiunge come voce separata; è un dispositivo a sé, senza gateway. Routine ed eventi del gateway appartengono alla voce del gateway e non vengono ripetuti su ogni termostato.
-| `number.<nome>_raffreddamento_assenza` | Setpoint di assenza in raffreddamento (25–35 °C) |
+
+Le nuove entità compaiono solo sui termostati che le espongono. L'entità climate mostra anche i **programmi settimanali** come attributi: `heat_program` e `cool_program`, un elenco di 7 stringhe (da lunedì) con una cifra per fascia (`1`–`3` = T1–T3), e `program_slot_minutes` (20). Non vengono scritti nello storico. Si cambiano con [`vimar_cloud.set_weekly_program`](#vimar_cloudset_weekly_program).
 
 **Preset** (corrispondono ai modi di funzionamento del termostato):
 
@@ -186,7 +193,7 @@ Ogni termostato ha un DUID proprio e si aggiunge come voce separata; è un dispo
 | Protezione | Protezione | Solo protezione antigelo |
 
 > [!TIP]
-> **Spento** spegne del tutto il termostato, antigelo compreso. Per uscire di casa in sicurezza usa il preset **Protezione**. Se cambi la temperatura target mentre è attivo *Riduzione*, *Assenza* o *Protezione*, viene aggiornato il setpoint di quel modo, che resta anche dopo il prossimo cambio di modo. I programmi settimanali si modificano nell'app Vimar.
+> **Spento** spegne del tutto il termostato, antigelo compreso. Per uscire di casa in sicurezza usa il preset **Protezione**. Se cambi la temperatura target mentre è attivo *Riduzione*, *Assenza* o *Protezione*, viene aggiornato il setpoint di quel modo, che resta anche dopo il prossimo cambio di modo. I programmi settimanali si cambiano con [`vimar_cloud.set_weekly_program`](#vimar_cloudset_weekly_program) o nell'app Vimar.
 </details>
 
 <details>
@@ -320,6 +327,31 @@ Tutti i sensori kWh funzionano con la **dashboard Energia** (**Impostazioni → 
 Se lo storico a lungo termine di un sensore kWh si è rovinato (per esempio per un bug), il servizio [`vimar_cloud.rebuild_energy_history`](#servizi) lo ricostruisce partendo dallo storico della potenza oppure, per il consumo totale, dai kWh misurati da Vimar.
 
 ## Servizi
+
+### `vimar_cloud.set_weekly_program`
+
+Cambia il **programma orario settimanale** di un termostato. Nei giorni scelti ogni fascia di 20 minuti prende il livello T1, T2 o T3; le temperature dei livelli sono le entità `number` T1/T2/T3. Il programma resta nel termostato, quindi funziona anche senza internet; viene seguito quando il termostato è nel preset *Programma*.
+
+| Campo | Obbligatorio | Descrizione |
+|---|---|---|
+| `entity_id` | sì | Il termostato (entità climate) |
+| `season` | no | `heat` (predefinito) o `cool` |
+| `days` | no | `mon` … `sun`. Predefinito: tutti i giorni |
+| `periods` | uno dei due | Le fasce con il loro livello, es. `{start: "06:00", end: "08:00", level: 3}`; il resto della giornata prende `base_level` (predefinito 1). Orari a passi di 20 minuti, `24:00` è mezzanotte |
+| `levels` | uno dei due | L'intera giornata come 72 cifre (una ogni 20 minuti da mezzanotte), ognuna `1`, `2` o `3` |
+
+```yaml
+action: vimar_cloud.set_weekly_program
+data:
+  entity_id: climate.zona_giorno_termostato_giorno
+  days: [mon, tue, wed, thu, fri]
+  base_level: 1
+  periods:
+    - {start: "06:00", end: "08:00", level: 3}
+    - {start: "17:20", end: "23:00", level: 2}
+```
+
+I giorni non elencati mantengono il loro programma. La risposta contiene la nuova settimana nello stesso formato degli attributi.
 
 ### `vimar_cloud.rebuild_energy_history`
 

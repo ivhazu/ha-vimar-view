@@ -56,6 +56,36 @@
           "description": "Da dove prendere i kWh. Potenza: dallo storico della potenza in HA. Vimar: kWh misurati da Vimar (solo consumo totale; ore vere per gli ultimi 7 giorni, totale giornaliero diviso sulle ore fino a un anno indietro)."
         }
       }
+    },
+    "set_weekly_program": {
+      "name": "Imposta programma settimanale",
+      "description": "Cambia il programma orario di un termostato: per i giorni scelti, ogni fascia prende il livello T1, T2 o T3 (le temperature sono le entità number T1/T2/T3). Il programma resta nel termostato e funziona anche senza internet.",
+      "fields": {
+        "entity_id": {
+          "name": "Termostato",
+          "description": "Il termostato (entità climate) da programmare."
+        },
+        "season": {
+          "name": "Stagione",
+          "description": "Programma di riscaldamento o di raffreddamento."
+        },
+        "days": {
+          "name": "Giorni",
+          "description": "I giorni a cui dare questo programma. Se vuoto: tutta la settimana."
+        },
+        "periods": {
+          "name": "Fasce",
+          "description": "Le fasce con un livello diverso da quello di base, es. [{start: \"06:00\", end: \"08:00\", level: 3}]. Gli orari vanno a passi di 20 minuti; 24:00 è mezzanotte."
+        },
+        "base_level": {
+          "name": "Livello di base",
+          "description": "Il livello (1, 2 o 3) delle ore fuori dalle fasce."
+        },
+        "levels": {
+          "name": "Livelli",
+          "description": "In alternativa alle fasce: una cifra (1, 2 o 3) per ogni fascia di 20 minuti della giornata, 72 in tutto, da mezzanotte."
+        }
+      }
     }
   },
   "selector": {
@@ -63,6 +93,23 @@
       "options": {
         "power": "Potenza (storico HA)",
         "vimar": "Misure Vimar"
+      }
+    },
+    "program_season": {
+      "options": {
+        "heat": "Riscaldamento",
+        "cool": "Raffreddamento"
+      }
+    },
+    "program_days": {
+      "options": {
+        "mon": "Lunedì",
+        "tue": "Martedì",
+        "wed": "Mercoledì",
+        "thu": "Giovedì",
+        "fri": "Venerdì",
+        "sat": "Sabato",
+        "sun": "Domenica"
       }
     }
   }

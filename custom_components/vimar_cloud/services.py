@@ -26,6 +26,16 @@ from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .program import (
+    DAYS,
+    day_from_periods,
+    day_from_text,
+    format_week,
+    merge_days,
+    parse_week,
+    slot_minutes,
+    week_as_text,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -199,7 +209,86 @@ async def _async_rebuild(hass: HomeAssistant, call: ServiceCall) -> ServiceRespo
     }
 
 
+# ─── Thermostat weekly program ────────────────────────────────────────────────
+
+SERVICE_SET_WEEKLY_PROGRAM = "set_weekly_program"
+SEASON_HEAT = "heat"
+SEASON_COOL = "cool"
+
+PERIOD_SCHEMA = vol.Schema({
+    vol.Required("start"): cv.string,
+    vol.Required("end"): cv.string,
+    vol.Required("level"): vol.All(vol.Coerce(int), vol.In([1, 2, 3])),
+})
+
+WEEKLY_PROGRAM_SCHEMA = vol.All(
+    vol.Schema({
+        vol.Required("entity_id"): cv.entity_id,
+        vol.Optional("season", default=SEASON_HEAT): vol.In([SEASON_HEAT, SEASON_COOL]),
+        vol.Optional("days", default=list(DAYS)): vol.All(cv.ensure_list, [vol.In(DAYS)]),
+        vol.Exclusive("levels", "program"): cv.string,
+        vol.Exclusive("periods", "program"): vol.All(cv.ensure_list, [PERIOD_SCHEMA]),
+        vol.Optional("base_level", default=1): vol.All(vol.Coerce(int), vol.In([1, 2, 3])),
+    }),
+    cv.has_at_least_one_key("levels", "periods"),
+)
+
+
+def _thermostat(hass: HomeAssistant, entity_id: str):
+    """The client and the idsf behind a climate entity of this integration."""
+    entry = er.async_get(hass).async_get(entity_id)
+    if entry is None or entry.platform != DOMAIN or entry.domain != "climate":
+        raise ServiceValidationError(f"{entity_id} is not a Vimar View Cloud thermostat")
+    client = hass.data.get(DOMAIN, {}).get(entry.config_entry_id)
+    prefix, suffix = f"{entry.config_entry_id}_", "_climate"
+    uid = entry.unique_id or ""
+    if client is None or not (uid.startswith(prefix) and uid.endswith(suffix)):
+        raise ServiceValidationError(f"{entity_id} is not available")
+    return client, int(uid[len(prefix):-len(suffix)])
+
+
+async def _async_set_weekly_program(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
+    from .const import (
+        SFE_CMD_COOL_PROGRAM_WEEKLY,
+        SFE_CMD_HEAT_PROGRAM_WEEKLY,
+        SFE_STATE_COOL_PROGRAM_WEEKLY,
+        SFE_STATE_HEAT_PROGRAM_WEEKLY,
+    )
+
+    client, idsf = _thermostat(hass, call.data["entity_id"])
+    heating = call.data["season"] == SEASON_HEAT
+    state_sfe = SFE_STATE_HEAT_PROGRAM_WEEKLY if heating else SFE_STATE_COOL_PROGRAM_WEEKLY
+    cmd_sfe = SFE_CMD_HEAT_PROGRAM_WEEKLY if heating else SFE_CMD_COOL_PROGRAM_WEEKLY
+    week = parse_week(client.get_state(idsf, state_sfe))
+    if week is None:
+        raise ServiceValidationError(f"{call.data['entity_id']} has no weekly program")
+    slots = len(week[0])
+    try:
+        if "levels" in call.data:
+            day = day_from_text(call.data["levels"], slots)
+        else:
+            day = day_from_periods(call.data["periods"], call.data["base_level"], slots)
+    except (KeyError, ValueError) as err:
+        raise ServiceValidationError(str(err)) from err
+    new_week = merge_days(week, call.data["days"], day)
+    if new_week != week:
+        await client.set_climate_value(idsf, cmd_sfe, format_week(new_week))
+    return {"program": week_as_text(new_week), "slot_minutes": slot_minutes(slots)}
+
+
 def async_register_services(hass: HomeAssistant) -> None:
+    if not hass.services.has_service(DOMAIN, SERVICE_SET_WEEKLY_PROGRAM):
+        async def _program_handler(call: ServiceCall) -> ServiceResponse:
+            return await _async_set_weekly_program(hass, call)
+
+        hass.services.async_register(
+            DOMAIN,
+            SERVICE_SET_WEEKLY_PROGRAM,
+            _program_handler,
+            schema=WEEKLY_PROGRAM_SCHEMA,
+            supports_response=SupportsResponse.OPTIONAL,
+        )
+
     if hass.services.has_service(DOMAIN, SERVICE_REBUILD_ENERGY_HISTORY):
         return
 
