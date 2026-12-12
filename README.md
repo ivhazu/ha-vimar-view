@@ -174,7 +174,7 @@ Entity names follow the names you gave to devices in the Vimar app, and entity I
 | `number.<name>_riscaldamento_t1` … `_t3` | The three temperatures of the weekly heating program (T1, T2, T3) |
 | `number.<name>_raffreddamento_t1` … `_t3` | The same for cooling (disabled by default) |
 | `number.<name>_durata_manuale_temporaneo` | How long the *Manuale* preset lasts before the program takes over again (minutes) |
-| `select.<name>_modo_all_accensione` | Mode taken when the thermostat is switched on from its keys or from HomeKit: *Programma* or *Permanente* |
+| `select.<name>_modo_all_accensione` | Mode taken when the thermostat is switched on from its keys or from HomeKit: *Programma*, *Permanente* or *Riduzione* (View app: Automatico, Manuale, Riduzione) |
 | `select.<name>_modo_allo_spegnimento` | Mode taken when it is switched off that way: *Spento*, *Protezione* or *Assenza* |
 
 Each thermostat has its own DUID and is added as a separate entry; it is a device of its own, without a gateway. Routines and gateway events belong to the gateway entry and are not repeated on each thermostat.

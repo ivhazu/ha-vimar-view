@@ -127,7 +127,7 @@ SFE_CMD_HEAT_PROGRAM_WEEKLY = "SFE_Cmd_HeatProgramWeekly"
 SFE_CMD_COOL_PROGRAM_WEEKLY = "SFE_Cmd_CoolProgramWeekly"
 
 # Mode the thermostat takes when it is switched on / off from outside the app (keypad,
-# HomeKit...). The gateway accepts Auto / Manual for on and Off / Protection / Absence for off.
+# HomeKit...). The gateway accepts Auto / Manual / Reduction for on and Off / Protection / Absence for off.
 SFE_STATE_ON_BEHAVIOUR = "SFE_State_OnBehaviour"
 SFE_STATE_OFF_BEHAVIOUR = "SFE_State_OffBehaviour"
 SFE_CMD_ON_BEHAVIOUR = "SFE_Cmd_OnBehaviour"

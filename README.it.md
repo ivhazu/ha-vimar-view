@@ -174,7 +174,7 @@ I nomi delle entità seguono i nomi che hai dato ai dispositivi nell'app Vimar, 
 | `number.<nome>_riscaldamento_t1` … `_t3` | Le tre temperature del programma settimanale di riscaldamento (T1, T2, T3) |
 | `number.<nome>_raffreddamento_t1` … `_t3` | Le stesse per il raffreddamento (disattivate di base) |
 | `number.<nome>_durata_manuale_temporaneo` | Quanto dura il preset *Manuale* prima che riprenda il programma (minuti) |
-| `select.<nome>_modo_all_accensione` | Il modo che prende il termostato quando lo si accende dai suoi tasti o da HomeKit: *Programma* o *Permanente* |
+| `select.<nome>_modo_all_accensione` | Il modo che prende il termostato quando lo si accende dai suoi tasti o da HomeKit: *Programma*, *Permanente* o *Riduzione* (nell'app View: Automatico, Manuale, Riduzione) |
 | `select.<nome>_modo_allo_spegnimento` | Il modo che prende quando lo si spegne così: *Spento*, *Protezione* o *Assenza* |
 
 Ogni termostato ha un DUID proprio e si aggiunge come voce separata; è un dispositivo a sé, senza gateway. Routine ed eventi del gateway appartengono alla voce del gateway e non vengono ripetuti su ogni termostato.

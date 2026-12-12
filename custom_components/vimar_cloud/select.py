@@ -51,7 +51,7 @@ async def async_setup_entry(
 # Mode a thermostat takes when it is switched on / off from outside the Vimar app (its keys,
 # HomeKit...): Vimar value → option, named as the climate presets. Values tried on the gateway:
 # it rejects the others (error 23).
-ON_BEHAVIOUR_OPTIONS = {"Auto": "Programma", "Manual": "Permanente"}
+ON_BEHAVIOUR_OPTIONS = {"Auto": "Programma", "Manual": "Permanente", "Reduction": "Riduzione"}
 OFF_BEHAVIOUR_OPTIONS = {"Off": "Spento", "Protection": "Protezione", "Absence": "Assenza"}
 BEHAVIOURS = [
     ("Modo all'accensione", SFE_STATE_ON_BEHAVIOUR, SFE_CMD_ON_BEHAVIOUR, ON_BEHAVIOUR_OPTIONS,
