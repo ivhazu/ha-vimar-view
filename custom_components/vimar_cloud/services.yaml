@@ -24,3 +24,51 @@ rebuild_energy_history:
           options:
             - power
             - vimar
+set_weekly_program:
+  fields:
+    entity_id:
+      required: true
+      selector:
+        entity:
+          integration: vimar_cloud
+          domain: climate
+    season:
+      required: false
+      default: heat
+      selector:
+        select:
+          translation_key: program_season
+          options:
+            - heat
+            - cool
+    days:
+      required: false
+      example: "[mon, tue, wed, thu, fri]"
+      selector:
+        select:
+          multiple: true
+          translation_key: program_days
+          options:
+            - mon
+            - tue
+            - wed
+            - thu
+            - fri
+            - sat
+            - sun
+    periods:
+      required: false
+      example: '[{"start": "06:00", "end": "08:00", "level": 3}, {"start": "17:20", "end": "23:00", "level": 2}]'
+      selector:
+        object:
+    base_level:
+      required: false
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 3
+    levels:
+      required: false
+      selector:
+        text:

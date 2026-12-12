@@ -11,7 +11,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import VimarCloudClient, VimarConnectionError
-from .const import DOMAIN, SFE_STATE_ONOFF
+from .const import (
+    DOMAIN,
+    SFE_CMD_START_STOP_OPTIMIZATION,
+    SFE_STATE_ONOFF,
+    SFE_STATE_START_STOP_OPTIMIZATION,
+)
 from .device_info import device_info_for_idsf, gateway_device_info
 
 _LOGGER = logging.getLogger(__name__)
@@ -37,6 +42,14 @@ async def async_setup_entry(
         _LOGGER.warning("Vimar: could not load routines: %s", err)
         routines = []
     entities.extend(VimarRoutineActiveSwitch(client, r, entry) for r in routines)
+
+    # "Anticipazione" of the thermostats that expose it
+    entities.extend(
+        VimarOptimizationSwitch(client, idsf, entry)
+        for idsf, device in client.devices.items()
+        if device.get("device_type") == "thermostat"
+        and SFE_STATE_START_STOP_OPTIMIZATION in (device.get("sfetypes") or [])
+    )
 
     async_add_entities(entities)
 
@@ -124,3 +137,48 @@ class VimarRoutineActiveSwitch(SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._set_active(False)
+
+
+class VimarOptimizationSwitch(SwitchEntity):
+    """Start/stop optimization ("Anticipazione" in the View app): in Programma the thermostat
+    learns how long the room takes and starts early, so that the temperature is reached at the
+    programmed time. Vimar advises against it with high thermal inertia (floor heating)."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Anticipazione"
+    _attr_icon = "mdi:clock-fast"
+
+    def __init__(self, client: VimarCloudClient, idsf: int, entry: ConfigEntry) -> None:
+        self._client = client
+        self._idsf = idsf
+        self._attr_unique_id = f"{entry.entry_id}_{idsf}_start_stop_optimization"
+        self._attr_device_info = device_info_for_idsf(client, idsf, entry)
+
+    async def async_added_to_hass(self) -> None:
+        self._client.register_state_callback(self._on_update)
+
+    async def async_will_remove_from_hass(self) -> None:
+        self._client.unregister_state_callback(self._on_update)
+
+    @callback
+    def _on_update(self, updated):
+        if self._idsf in updated:
+            self.async_write_ha_state()
+
+    @property
+    def is_on(self) -> bool | None:
+        value = self._client.get_state(self._idsf, SFE_STATE_START_STOP_OPTIMIZATION)
+        return None if value is None else str(value).lower() == "true"
+
+    async def _set(self, on: bool) -> None:
+        try:
+            await self._client.set_climate_value(
+                self._idsf, SFE_CMD_START_STOP_OPTIMIZATION, "True" if on else "False")
+        except VimarConnectionError as err:
+            raise HomeAssistantError(f"Vimar: {err}") from err
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set(False)
