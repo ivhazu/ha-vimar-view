@@ -32,9 +32,12 @@ from .const import (
     SFE_STATE_AMBIENT_SETPOINT,
     SFE_STATE_AMBIENT_TEMPERATURE,
     SFE_STATE_CHANGE_OVER_MODE,
+    SFE_STATE_COOL_PROGRAM_WEEKLY,
+    SFE_STATE_HEAT_PROGRAM_WEEKLY,
     SFE_STATE_HVAC_MODE,
     SFE_STATE_OUT_STATUS,
 )
+from .program import parse_week, slot_minutes, week_as_text
 from .device_info import device_info_for_idsf
 
 _LOGGER = logging.getLogger(__name__)
@@ -93,6 +96,8 @@ class VimarClimate(ClimateEntity):
     _attr_target_temperature_step = 0.5
     _attr_min_temp = 5.0
     _attr_max_temp = 35.0
+    # The weekly programs are long and change seldom: shown, not written to the history
+    _unrecorded_attributes = frozenset({"heat_program", "cool_program", "program_slot_minutes"})
 
     def __init__(
         self,
@@ -172,6 +177,20 @@ class VimarClimate(ClimateEntity):
         """
         mode = self._client.get_state(self._idsf, SFE_STATE_HVAC_MODE)
         return VIMAR_MODE_TO_PRESET.get(mode)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """The weekly programs, one string per day (Monday first), one digit (1-3 = T1-T3) per slot.
+
+        Change them with the vimar_cloud.set_weekly_program action."""
+        attrs: dict[str, Any] = {}
+        for key, sfe in (("heat_program", SFE_STATE_HEAT_PROGRAM_WEEKLY),
+                         ("cool_program", SFE_STATE_COOL_PROGRAM_WEEKLY)):
+            week = parse_week(self._client.get_state(self._idsf, sfe))
+            if week is not None:
+                attrs[key] = week_as_text(week)
+                attrs["program_slot_minutes"] = slot_minutes(len(week[0]))
+        return attrs or None
 
     # ─── Comandi ─────────────────────────────────────────────────────────────
 

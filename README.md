@@ -79,7 +79,7 @@
 | Load actuator (socket / automation mode) | **14593** | `switch` · `sensor` | On/off, power, energy |
 | Energy meter | **02963** | `sensor` · `number` · `button` | Total power and energy, thresholds, restore all loads; grid exchange and PV production when installed that way |
 | Connected roller shutter | **30804** | `cover` | Open, close, stop, position (also while moving) |
-| Wi-Fi thermostat | **02912** | `climate` · `number` · `sensor` | On/off, heating/cooling, target temperature, all operating modes as presets, advanced setpoints |
+| Wi-Fi thermostat | **02912** | `climate` · `number` · `select` · `sensor` | On/off, heating/cooling, target temperature, all operating modes as presets, advanced setpoints, weekly program (T1/T2/T3) |
 | Scenes | — | `button` | Activate the scene (still being tested) |
 
 > [!NOTE]
@@ -169,10 +169,19 @@ Entity names follow the names you gave to devices in the Vimar app, and entity I
 | `number.<name>_riscaldamento_riduzione` | Heating reduction setpoint (5–25 °C) |
 | `number.<name>_riscaldamento_assenza` | Heating absence setpoint (5–20 °C) |
 | `number.<name>_riscaldamento_protezione_antigelo` | Frost protection threshold (3–10 °C) |
+| `number.<name>_raffreddamento_protezione` | Summer protection threshold ("Protezione" among the View app's summer temperatures), only on thermostats that expose it |
 | `number.<name>_raffreddamento_riduzione` | Cooling reduction setpoint (20–35 °C) |
+| `number.<name>_raffreddamento_assenza` | Cooling absence setpoint (25–35 °C) |
+| `number.<name>_riscaldamento_t1` … `_t3` | The three temperatures of the weekly heating program (T1, T2, T3) |
+| `number.<name>_raffreddamento_t1` … `_t3` | The same for cooling (disabled by default) |
+| `number.<name>_durata_manuale_temporaneo` | How long the *Manuale* preset lasts before the program takes over again (minutes) |
+| `select.<name>_modo_all_accensione` | Mode taken when the thermostat is switched on from its keys or from HomeKit: *Programma*, *Permanente* or *Riduzione* (View app: Automatico, Manuale, Riduzione) |
+| `select.<name>_modo_allo_spegnimento` | Mode taken when it is switched off that way: *Spento*, *Protezione* or *Assenza* |
+| `switch.<name>_anticipazione` | Start/stop optimization ("Anticipazione"): in Programma the thermostat learns how long the room takes and starts early, so the temperature is reached at the programmed time. Vimar advises against it with floor heating |
 
 Each thermostat has its own DUID and is added as a separate entry; it is a device of its own, without a gateway. Routines and gateway events belong to the gateway entry and are not repeated on each thermostat.
-| `number.<name>_raffreddamento_assenza` | Cooling absence setpoint (25–35 °C) |
+
+The new entities appear only on thermostats that expose them. The climate entity also shows the **weekly programs** as attributes: `heat_program` and `cool_program`, a list of 7 strings (Monday first) with one digit per slot (`1`–`3` = T1–T3), and `program_slot_minutes` (20). They are not written to the history. Change them with [`vimar_cloud.set_weekly_program`](#vimar_cloudset_weekly_program).
 
 **Presets** (they map to the thermostat operating modes):
 
@@ -186,7 +195,7 @@ Each thermostat has its own DUID and is added as a separate entry; it is a devic
 | Protezione | Protection | Frost protection only |
 
 > [!TIP]
-> **Off** switches the thermostat completely off, frost protection included. To leave home safely use the **Protezione** preset. Changing the target temperature while *Riduzione*, *Assenza* or *Protezione* is active updates that mode's setpoint, so it is kept after the next mode change. Weekly programs are edited in the Vimar app.
+> **Off** switches the thermostat completely off, frost protection included. To leave home safely use the **Protezione** preset. Changing the target temperature while *Riduzione*, *Assenza* or *Protezione* is active updates that mode's setpoint, so it is kept after the next mode change. Weekly programs can be changed with [`vimar_cloud.set_weekly_program`](#vimar_cloudset_weekly_program) or in the Vimar app.
 </details>
 
 <details>
@@ -320,6 +329,31 @@ All kWh sensors work with the native **Energy dashboard** (**Settings → Dashbo
 If the long-term history of a kWh sensor got corrupted (for example by a bug), the [`vimar_cloud.rebuild_energy_history`](#services) service rebuilds it, either from the power history or, for the total consumption, from the kWh measured by Vimar.
 
 ## Services
+
+### `vimar_cloud.set_weekly_program`
+
+Changes the **weekly time program** of a thermostat. On the chosen days every 20-minute slot gets level T1, T2 or T3; the temperatures of the levels are the `number` entities T1/T2/T3. The program is stored in the thermostat, so it keeps running without internet; it is followed while the thermostat is in the *Programma* preset.
+
+| Field | Required | Description |
+|---|---|---|
+| `entity_id` | yes | The thermostat (climate entity) |
+| `season` | no | `heat` (default) or `cool` |
+| `days` | no | `mon` … `sun`. Default: every day |
+| `periods` | one of the two | Periods with their level, e.g. `{start: "06:00", end: "08:00", level: 3}`; the rest of the day takes `base_level` (default 1). Times in steps of 20 minutes, `24:00` is midnight |
+| `levels` | one of the two | The whole day as 72 digits (one per 20 minutes from midnight), each `1`, `2` or `3` |
+
+```yaml
+action: vimar_cloud.set_weekly_program
+data:
+  entity_id: climate.zona_giorno_termostato_giorno
+  days: [mon, tue, wed, thu, fri]
+  base_level: 1
+  periods:
+    - {start: "06:00", end: "08:00", level: 3}
+    - {start: "17:20", end: "23:00", level: 2}
+```
+
+The days not listed keep their program. The response holds the new week in the same format as the attributes.
 
 ### `vimar_cloud.rebuild_energy_history`
 

@@ -110,9 +110,37 @@ SFE_STATE_COOL_ABSENCE_SETPOINT = "SFE_State_CoolAbsenceSetpoint"
 # Thermostat advanced setpoints — commands
 SFE_CMD_HEAT_REDUCTION_SETPOINT = "SFE_Cmd_HeatReductionSetpoint"
 SFE_CMD_HEAT_PROTECTION_SETPOINT = "SFE_Cmd_HeatProtectionSetpoint"
+SFE_STATE_COOL_PROTECTION_SETPOINT = "SFE_State_CoolProtectionSetpoint"
+SFE_CMD_COOL_PROTECTION_SETPOINT = "SFE_Cmd_CoolProtectionSetpoint"
+# Start/stop optimization ("Anticipazione" in the View app): "True" / "False"
+SFE_STATE_START_STOP_OPTIMIZATION = "SFE_State_StartStopOptimization"
+SFE_CMD_START_STOP_OPTIMIZATION = "SFE_Cmd_StartStopOptimization"
 SFE_CMD_HEAT_ABSENCE_SETPOINT = "SFE_Cmd_HeatAbsenceSetpoint"
 SFE_CMD_COOL_REDUCTION_SETPOINT = "SFE_Cmd_CoolReductionSetpoint"
 SFE_CMD_COOL_ABSENCE_SETPOINT = "SFE_Cmd_CoolAbsenceSetpoint"
+
+# Thermostat weekly programs — T1/T2/T3 temperatures (JSON list of 3 floats) and the week
+# (JSON list of 7 days, Monday first, each a list of slots with the level 1, 2 or 3; 72 slots of
+# 20 minutes on the thermostats seen so far). Cooling has its own copy of both.
+SFE_STATE_HEAT_PROGRAM_SETPOINTS = "SFE_State_HeatProgramSetpoints"
+SFE_STATE_COOL_PROGRAM_SETPOINTS = "SFE_State_CoolProgramSetpoints"
+SFE_STATE_HEAT_PROGRAM_WEEKLY = "SFE_State_HeatProgramWeekly"
+SFE_STATE_COOL_PROGRAM_WEEKLY = "SFE_State_CoolProgramWeekly"
+SFE_CMD_HEAT_PROGRAM_SETPOINTS = "SFE_Cmd_HeatProgramSetpoints"
+SFE_CMD_COOL_PROGRAM_SETPOINTS = "SFE_Cmd_CoolProgramSetpoints"
+SFE_CMD_HEAT_PROGRAM_WEEKLY = "SFE_Cmd_HeatProgramWeekly"
+SFE_CMD_COOL_PROGRAM_WEEKLY = "SFE_Cmd_CoolProgramWeekly"
+
+# Mode the thermostat takes when it is switched on / off from outside the app (keypad,
+# HomeKit...). The gateway accepts Auto / Manual / Reduction for on and Off / Protection / Absence for off.
+SFE_STATE_ON_BEHAVIOUR = "SFE_State_OnBehaviour"
+SFE_STATE_OFF_BEHAVIOUR = "SFE_State_OffBehaviour"
+SFE_CMD_ON_BEHAVIOUR = "SFE_Cmd_OnBehaviour"
+SFE_CMD_OFF_BEHAVIOUR = "SFE_Cmd_OffBehaviour"
+
+# Duration of the timed manual mode, in minutes
+SFE_STATE_TIMED_MANUAL = "SFE_State_TimedManual"
+SFE_CMD_TIMED_MANUAL = "SFE_Cmd_TimedManual"
 
 # HVAC mode values (Vimar)
 HVAC_MODE_VIMAR_OFF = "Off"

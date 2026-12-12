@@ -56,6 +56,36 @@
           "description": "Where to take the kWh from. Power: the power history in HA. Vimar: kWh measured by Vimar (total consumption only; real hourly values for the last 7 days, daily total spread over the hours up to one year back)."
         }
       }
+    },
+    "set_weekly_program": {
+      "name": "Set weekly program",
+      "description": "Changes the time program of a thermostat: on the chosen days each slot gets level T1, T2 or T3 (the temperatures are the T1/T2/T3 number entities). The program is stored in the thermostat and runs without internet.",
+      "fields": {
+        "entity_id": {
+          "name": "Thermostat",
+          "description": "The thermostat (climate entity) to program."
+        },
+        "season": {
+          "name": "Season",
+          "description": "Heating or cooling program."
+        },
+        "days": {
+          "name": "Days",
+          "description": "The days that get this program. Empty: the whole week."
+        },
+        "periods": {
+          "name": "Periods",
+          "description": "The periods with a level other than the base one, e.g. [{start: \"06:00\", end: \"08:00\", level: 3}]. Times go in steps of 20 minutes; 24:00 is midnight."
+        },
+        "base_level": {
+          "name": "Base level",
+          "description": "The level (1, 2 or 3) of the hours outside the periods."
+        },
+        "levels": {
+          "name": "Levels",
+          "description": "Instead of periods: one digit (1, 2 or 3) for each 20-minute slot of the day, 72 in all, from midnight."
+        }
+      }
     }
   },
   "selector": {
@@ -63,6 +93,23 @@
       "options": {
         "power": "Power (HA history)",
         "vimar": "Vimar measurements"
+      }
+    },
+    "program_season": {
+      "options": {
+        "heat": "Heating",
+        "cool": "Cooling"
+      }
+    },
+    "program_days": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
       }
     }
   }
