@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -147,6 +148,7 @@ class VimarOptimizationSwitch(SwitchEntity):
     _attr_has_entity_name = True
     _attr_name = "Anticipazione"
     _attr_icon = "mdi:clock-fast"
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, client: VimarCloudClient, idsf: int, entry: ConfigEntry) -> None:
         self._client = client

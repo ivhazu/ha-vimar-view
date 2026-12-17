@@ -225,7 +225,8 @@ WEEKLY_PROGRAM_SCHEMA = vol.All(
     vol.Schema({
         vol.Required("entity_id"): cv.entity_id,
         vol.Optional("season", default=SEASON_HEAT): vol.In([SEASON_HEAT, SEASON_COOL]),
-        vol.Optional("days", default=list(DAYS)): vol.All(cv.ensure_list, [vol.In(DAYS)]),
+        # Required on purpose: forgetting it must not overwrite the whole week
+        vol.Required("days"): vol.All(cv.ensure_list, vol.Length(min=1), [vol.In(DAYS)]),
         vol.Exclusive("levels", "program"): cv.string,
         vol.Exclusive("periods", "program"): vol.All(cv.ensure_list, [PERIOD_SCHEMA]),
         vol.Optional("base_level", default=1): vol.All(vol.Coerce(int), vol.In([1, 2, 3])),

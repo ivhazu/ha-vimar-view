@@ -71,7 +71,7 @@
         },
         "days": {
           "name": "Days",
-          "description": "The days that get this program. Empty: the whole week."
+          "description": "The days that get this program (at least one). Select them all for the whole week."
         },
         "periods": {
           "name": "Periods",

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfPower, UnitOfTemperature, UnitOfTime
+from homeassistant.const import EntityCategory, UnitOfPower, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -147,8 +147,10 @@ async def async_setup_entry(
                             client, idsf, season, index, state_sfe, cmd_sfe, dev_info, entry.entry_id))
             # Summer protection ("Protezione" among the summer temperatures of the View app)
             if SFE_STATE_COOL_PROTECTION_SETPOINT in sfetypes:
-                entities.append(VimarClimateSetpointNumber(
-                    client, idsf, COOL_PROTECTION_SETPOINT, dev_info, entry.entry_id))
+                cool_protection = VimarClimateSetpointNumber(
+                    client, idsf, COOL_PROTECTION_SETPOINT, dev_info, entry.entry_id)
+                cool_protection._attr_entity_category = EntityCategory.CONFIG
+                entities.append(cool_protection)
             if SFE_STATE_TIMED_MANUAL in sfetypes:
                 entities.append(VimarTimedManualNumber(client, idsf, dev_info, entry.entry_id))
 
@@ -283,6 +285,7 @@ class VimarProgramSetpointNumber(VimarClimateSetpointNumber):
             unique_suffix=f"{season}_program_t{index + 1}",
         )
         super().__init__(client, idsf, cfg, device_info, entry_id)
+        self._attr_entity_category = EntityCategory.CONFIG
         self._index = index
         if not heating:
             self._attr_native_step = 0.1
@@ -316,6 +319,7 @@ class VimarTimedManualNumber(NumberEntity):
     _attr_native_max_value = 1440
     _attr_native_step = 10
     _attr_icon = "mdi:timer-cog-outline"
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, client: VimarCloudClient, idsf: int, device_info, entry_id: str) -> None:
         self._client = client

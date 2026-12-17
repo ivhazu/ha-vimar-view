@@ -42,7 +42,7 @@ set_weekly_program:
             - heat
             - cool
     days:
-      required: false
+      required: true
       example: "[mon, tue, wed, thu, fri]"
       selector:
         select:

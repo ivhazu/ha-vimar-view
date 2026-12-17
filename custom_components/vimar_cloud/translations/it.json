@@ -71,7 +71,7 @@
         },
         "days": {
           "name": "Giorni",
-          "description": "I giorni a cui dare questo programma. Se vuoto: tutta la settimana."
+          "description": "I giorni a cui applicare questo programma (almeno uno). Per tutta la settimana selezionali tutti."
         },
         "periods": {
           "name": "Fasce",

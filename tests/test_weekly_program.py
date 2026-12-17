@@ -2,6 +2,7 @@
 import asyncio
 import json
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
@@ -219,3 +220,29 @@ def test_service_needs_periods_or_levels():
         services.WEEKLY_PROGRAM_SCHEMA({"entity_id": "climate.x"})
     with pytest.raises(vol.Invalid):
         services.WEEKLY_PROGRAM_SCHEMA({"entity_id": "climate.x", "levels": "1", "periods": []})
+
+
+def test_service_requires_the_days():
+    import voluptuous as vol
+    with pytest.raises(vol.Invalid):
+        services.WEEKLY_PROGRAM_SCHEMA({"entity_id": "climate.x", "levels": "1" * 72})
+    with pytest.raises(vol.Invalid):
+        services.WEEKLY_PROGRAM_SCHEMA({"entity_id": "climate.x", "days": [], "levels": "1" * 72})
+
+
+def test_settings_are_configuration_entities():
+    from homeassistant.const import EntityCategory
+    from custom_components.vimar_cloud import number, select, switch
+
+    entry = SimpleNamespace(entry_id="e1")
+    client = FakeClient()
+    with patch.object(select, "device_info_for_idsf", lambda *a: None), \
+         patch.object(switch, "device_info_for_idsf", lambda *a: None):
+        on, off, season = (select.VimarThermostatSelect(client, IDSF, entry, *cfg)
+                           for cfg in select.THERMOSTAT_SETTINGS)
+        anticip = switch.VimarOptimizationSwitch(client, IDSF, entry)
+    t1 = number.VimarProgramSetpointNumber(client, IDSF, "heat", 0, "s", "c", None, "e1")
+    timed = number.VimarTimedManualNumber(client, IDSF, None, "e1")
+    for ent in (on, off, anticip, t1, timed):
+        assert ent.entity_category == EntityCategory.CONFIG
+    assert season.entity_category is None

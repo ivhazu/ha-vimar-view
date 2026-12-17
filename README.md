@@ -339,7 +339,7 @@ Changes the **weekly time program** of a thermostat. On the chosen days every 20
 |---|---|---|
 | `entity_id` | yes | The thermostat (climate entity) |
 | `season` | no | `heat` (default) or `cool` |
-| `days` | no | `mon` … `sun`. Default: every day |
+| `days` | yes | `mon` … `sun`, at least one (list them all for the whole week) |
 | `periods` | one of the two | Periods with their level, e.g. `{start: "06:00", end: "08:00", level: 3}`; the rest of the day takes `base_level` (default 1). Times in steps of 20 minutes, `24:00` is midnight |
 | `levels` | one of the two | The whole day as 72 digits (one per 20 minutes from midnight), each `1`, `2` or `3` |
 

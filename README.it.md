@@ -339,7 +339,7 @@ Cambia il **programma orario settimanale** di un termostato. Nei giorni scelti o
 |---|---|---|
 | `entity_id` | sì | Il termostato (entità climate) |
 | `season` | no | `heat` (predefinito) o `cool` |
-| `days` | no | `mon` … `sun`. Predefinito: tutti i giorni |
+| `days` | sì | `mon` … `sun`, almeno uno (per tutta la settimana elencali tutti) |
 | `periods` | uno dei due | Le fasce con il loro livello, es. `{start: "06:00", end: "08:00", level: 3}`; il resto della giornata prende `base_level` (predefinito 1). Orari a passi di 20 minuti, `24:00` è mezzanotte |
 | `levels` | uno dei due | L'intera giornata come 72 cifre (una ogni 20 minuti da mezzanotte), ognuna `1`, `2` o `3` |
 

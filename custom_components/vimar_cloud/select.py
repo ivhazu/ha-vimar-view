@@ -6,6 +6,7 @@ import logging
 from homeassistant.components.select import SelectEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.const import EntityCategory
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -84,6 +85,9 @@ class VimarThermostatSelect(SelectEntity):
         self._attr_options = list(options.values())
         self._attr_unique_id = f"{entry.entry_id}_{idsf}_{suffix}"
         self._attr_device_info = device_info_for_idsf(client, idsf, entry)
+        # On/off behaviour are settings; the season stays among the controls
+        if suffix != "season":
+            self._attr_entity_category = EntityCategory.CONFIG
 
     async def async_added_to_hass(self) -> None:
         self._client.register_state_callback(self._on_update)
