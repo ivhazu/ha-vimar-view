@@ -296,7 +296,7 @@ Al primo avvio non vengono generati eventi per le voci già presenti. Le voci di
 
 ### Come vengono calcolati i kWh
 
-Vimar fornisce la **potenza istantanea** di attuatori e misuratori. L'integrazione la trasforma in **kWh** localmente (integrazione trapezoidale), conserva il totale ai riavvii e non inventa consumi durante le interruzioni del cloud: i buchi più lunghi di 5 minuti non vengono integrati. I valori salvati corrotti (non finiti o oltre 1.000.000 kWh) vengono scartati all'avvio.
+Vimar fornisce la **potenza istantanea** di attuatori e misuratori. L'integrazione la trasforma in **kWh** localmente e conserva il totale ai riavvii. Il cloud manda un nuovo valore solo quando la potenza cambia, quindi finché la connessione è attiva l'ultimo valore resta valido e continua a contare, anche per ore con un carico costante. Non inventa consumi quando non può saperli: mentre Home Assistant è spento o la connessione al cloud è interrotta non viene contato nulla (per riempire quei buchi in seguito vedi [Riparare lo storico dell'energia](#riparare-lo-storico-dellenergia)). I valori salvati corrotti (non finiti o oltre 1.000.000 kWh) vengono scartati all'avvio.
 
 ### kWh misurati da Vimar
 

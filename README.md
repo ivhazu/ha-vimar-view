@@ -296,7 +296,7 @@ No events are fired for entries already in the log at startup. "Connection lost"
 
 ### How kWh are computed
 
-Vimar reports the **instant power** of actuators and meters. The integration turns it into **kWh** locally (trapezoidal integration), keeps the total across restarts and never invents consumption during cloud outages: gaps longer than 5 minutes are not integrated. Corrupted saved values (not finite or above 1,000,000 kWh) are discarded on startup.
+Vimar reports the **instant power** of actuators and meters. The integration turns it into **kWh** locally and keeps the total across restarts. The cloud sends a new value only when the power changes, so while the connection is up the last value still holds and keeps counting, even for hours with a steady load. It never invents consumption when it can't know it: while Home Assistant is off or the cloud connection is down nothing is counted (to fill those gaps later, see [Repairing the energy history](#repairing-the-energy-history)). Corrupted saved values (not finite or above 1,000,000 kWh) are discarded on startup.
 
 ### kWh measured by Vimar
 

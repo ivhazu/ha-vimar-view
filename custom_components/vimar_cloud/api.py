@@ -138,6 +138,8 @@ class VimarCloudClient:
         self._token_expires_at: float = 0
 
         self._session_token: str | None = None
+        # Increases at every successful attach: energy integration never spans two sessions
+        self.session_id: int = 0
         self._source_id: str = _random_source_id()
         self._client_token: str = _random_client_token()
         self._user_uid: str = ""
@@ -511,6 +513,7 @@ class VimarCloudClient:
             if result:
                 info = result[0]
                 self._session_token = info.get("token")
+                self.session_id += 1
                 self.plant_name = info.get("plantname", "")
                 self.plant_uid = info.get("plantuid") or self.plant_uid
                 srv = info.get("serverinfo", {})
@@ -804,6 +807,11 @@ class VimarCloudClient:
         return bool(self.devices) and all(
             d.get("device_type") == "thermostat" for d in self.devices.values()
         )
+
+    @property
+    def connected(self) -> bool:
+        """True while the WebSocket session is attached (states arrive live)."""
+        return self._ws is not None and bool(self._session_token)
 
     def get_state(self, idsf: int, sfetype: str) -> Any | None:
         return self.device_states.get(idsf, {}).get(sfetype)

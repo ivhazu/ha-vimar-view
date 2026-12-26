@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 import logging
 import time
 
@@ -16,6 +16,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfEnergy, UnitOfPower, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
@@ -28,12 +29,14 @@ from .const import (
     SFE_STATE_GLOBAL_ACTIVE_PRODUCTION,
     SFE_STATE_GLOBAL_THRESHOLD,
     SFE_STATE_LOAD,
-    MAX_ENERGY_SAMPLE_GAP,
 )
 from .device_info import device_info_for_idsf, energy_manager_device_info, gateway_device_info
-from .energy import integrate_power_delta_kwh
+from .energy import PowerIntegrator
 
 _LOGGER = logging.getLogger(__name__)
+
+# Between two power updates the energy keeps growing at the last known power
+ENERGY_TICK_INTERVAL = timedelta(seconds=60)
 
 
 async def async_setup_entry(
@@ -183,25 +186,20 @@ class VimarPowerSensor(SensorEntity):
             return None
 
 
-class VimarEnergySensor(RestoreEntity, SensorEntity):
-    """Energy sensor (kWh) — Riemann sum integral of power (W)."""
+class _IntegratingEnergySensor(RestoreEntity, SensorEntity):
+    """Base for the kWh sensors computed from the power pushed by the cloud."""
 
     _attr_has_entity_name = True
     _attr_device_class = SensorDeviceClass.ENERGY
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
-    def __init__(
-        self, client: VimarCloudClient, idsf: int, name: str, device_info, unique_id: str,
-    ) -> None:
-        self._client = client
-        self._idsf = idsf
-        self._attr_name = name
-        self._attr_unique_id = unique_id
-        self._attr_device_info = device_info
+    _client: VimarCloudClient
+    _idsf: int
+
+    def _init_energy(self) -> None:
         self._accumulated_kwh: float = 0.0
-        self._last_power_w: float | None = None
-        self._last_ts: float | None = None
+        self._integrator = PowerIntegrator()
 
     async def async_added_to_hass(self) -> None:
         last_state = await self.async_get_last_state()
@@ -218,48 +216,46 @@ class VimarEnergySensor(RestoreEntity, SensorEntity):
             except (ValueError, TypeError):
                 self._accumulated_kwh = 0.0
 
-        self._last_ts = time.monotonic()
         self._client.register_state_callback(self._on_update)
+        self.async_on_remove(
+            async_track_time_interval(self.hass, self._on_tick, ENERGY_TICK_INTERVAL)
+        )
+        # Start from the value already known, if any
+        self._feed()
 
     async def async_will_remove_from_hass(self) -> None:
         self._client.unregister_state_callback(self._on_update)
+
+    def _feed(self) -> None:
+        raw = self._client.get_state(self._idsf, SFE_STATE_GLOBAL_ACTIVE_POWER)
+        if raw is None:
+            return
+        try:
+            power_w = float(raw)
+        except (ValueError, TypeError):
+            return
+        power_w = consumption_power_w(self, power_w)
+        if power_w is None:
+            return
+        self._accumulated_kwh += self._integrator.sample(
+            power_w, time.monotonic(), self._client.session_id, self._client.connected
+        )
 
     @callback
     def _on_update(self, updated: list[int]) -> None:
         if self._idsf not in updated:
             return
-
-        power_w_raw = self._client.get_state(self._idsf, SFE_STATE_GLOBAL_ACTIVE_POWER)
-        if power_w_raw is None:
-            return
-
-        try:
-            power_w = float(power_w_raw)
-        except (ValueError, TypeError):
-            return
-
-        # Vimar exposes instantaneous power only. We integrate locally, but never
-        # invent consumption across long cloud/WebSocket gaps.
-        power_w = consumption_power_w(self, power_w)
-        if power_w is None:
-            return
-
-        now = time.monotonic()
-
-        if self._last_power_w is not None and self._last_ts is not None:
-            dt = now - self._last_ts
-            if 0 < dt <= MAX_ENERGY_SAMPLE_GAP:
-                self._accumulated_kwh += integrate_power_delta_kwh(
-                    self._last_power_w, power_w, dt, MAX_ENERGY_SAMPLE_GAP
-                )
-            elif dt > MAX_ENERGY_SAMPLE_GAP:
-                _LOGGER.debug(
-                    "Vimar: energy sample gap %.0fs; skipping integration gap", dt
-                )
-
-        self._last_power_w = power_w
-        self._last_ts = now
+        self._feed()
         self.async_write_ha_state()
+
+    @callback
+    def _on_tick(self, _now=None) -> None:
+        added = self._integrator.tick(
+            time.monotonic(), self._client.session_id, self._client.connected
+        )
+        if added:
+            self._accumulated_kwh += added
+            self.async_write_ha_state()
 
     @property
     def native_value(self) -> float:
@@ -268,10 +264,23 @@ class VimarEnergySensor(RestoreEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict:
         return {
-            "method": "trapezoidal",
+            "method": "sample_and_hold",
             "source": "Vimar Cloud instantaneous power",
-            "max_sample_gap_seconds": MAX_ENERGY_SAMPLE_GAP,
         }
+
+
+class VimarEnergySensor(_IntegratingEnergySensor):
+    """Energy sensor (kWh) — integral of the power (W) pushed by the cloud."""
+
+    def __init__(
+        self, client: VimarCloudClient, idsf: int, name: str, device_info, unique_id: str,
+    ) -> None:
+        self._client = client
+        self._idsf = idsf
+        self._attr_name = name
+        self._attr_unique_id = unique_id
+        self._attr_device_info = device_info
+        self._init_energy()
 
 
 class VimarThresholdSensor(SensorEntity):
@@ -376,76 +385,17 @@ class VimarAutomationPowerSensor(SensorEntity):
             return None
 
 
-class VimarAutomationEnergySensor(RestoreEntity, SensorEntity):
+class VimarAutomationEnergySensor(_IntegratingEnergySensor):
     """Energy sensor (kWh) for SS_Automation_OnOff devices."""
 
-    _attr_has_entity_name = True
     _attr_name = "Energia"
-    _attr_device_class = SensorDeviceClass.ENERGY
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
-    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
 
     def __init__(self, client: VimarCloudClient, idsf: int, dev_info: dict, entry: ConfigEntry) -> None:
         self._client = client
         self._idsf = idsf
         self._attr_device_info = dev_info
         self._attr_unique_id = f"{DOMAIN}_{entry.entry_id}_{idsf}_automation_kwh"
-        self._accumulated_kwh: float = 0.0
-        self._last_power_w: float | None = None
-        self._last_ts: float | None = None
-
-    async def async_added_to_hass(self) -> None:
-        last_state = await self.async_get_last_state()
-        if last_state and last_state.state not in ("unknown", "unavailable", None):
-            try:
-                restored = float(last_state.state)
-                if math.isfinite(restored) and 0.0 <= restored <= 1_000_000.0:
-                    self._accumulated_kwh = restored
-                    _LOGGER.debug("Vimar: restored %s = %.4f kWh", self._attr_unique_id, self._accumulated_kwh)
-                else:
-                    _LOGGER.warning("Vimar: discarded corrupted restore value %s = %s kWh, resetting to 0", self._attr_unique_id, restored)
-                    self._accumulated_kwh = 0.0
-            except (ValueError, TypeError):
-                self._accumulated_kwh = 0.0
-        self._last_ts = time.monotonic()
-        self._client.register_state_callback(self._on_update)
-
-    async def async_will_remove_from_hass(self) -> None:
-        self._client.unregister_state_callback(self._on_update)
-
-    @callback
-    def _on_update(self, updated: list[int]) -> None:
-        if self._idsf not in updated:
-            return
-        value = self._client.get_state(self._idsf, SFE_STATE_GLOBAL_ACTIVE_POWER)
-        if value is None:
-            return
-        try:
-            power_w = float(value)
-        except (ValueError, TypeError):
-            return
-        power_w = consumption_power_w(self, power_w)
-        if power_w is None:
-            return
-
-        now = time.monotonic()
-        if self._last_power_w is not None and self._last_ts is not None:
-            dt = now - self._last_ts
-            if 0 < dt <= MAX_ENERGY_SAMPLE_GAP:
-                self._accumulated_kwh += integrate_power_delta_kwh(
-                    self._last_power_w, power_w, dt, MAX_ENERGY_SAMPLE_GAP
-                )
-            elif dt > MAX_ENERGY_SAMPLE_GAP:
-                _LOGGER.debug(
-                    "Vimar: automation energy sample gap %.0fs; skipping integration gap", dt
-                )
-        self._last_power_w = power_w
-        self._last_ts = now
-        self.async_write_ha_state()
-
-    @property
-    def native_value(self) -> float:
-        return round(self._accumulated_kwh, 4)
+        self._init_energy()
 
 
 class VimarRoutineLastRunSensor(RestoreEntity, SensorEntity):
